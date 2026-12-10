@@ -1,0 +1,34 @@
+@{
+    var activePage = ViewContext.RouteData.Values["page"] as string;
+    var queueActive = activePage is "/Index" or "/Review";
+}
+<!doctype html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] | Invoice Workbench</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/review.js" asp-append-version="true" defer></script>
+</head>
+<body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <header class="masthead">
+        <div class="masthead-content">
+            <a class="brand" asp-page="/Index">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Invoice Workbench</span>
+            </a>
+            <nav class="primary-nav" aria-label="Primary">
+                <a asp-page="/Index" aria-current="@(queueActive ? (activePage == "/Index" ? "page" : "location") : null)">Exceptions</a>
+                <a asp-page="/Intake" aria-current="@(activePage == "/Intake" ? "page" : null)">Import invoices</a>
+                <a asp-page="/Orders" aria-current="@(activePage == "/Orders" ? "page" : null)">Purchase orders</a>
+                <a asp-page="/Reports" aria-current="@(activePage == "/Reports" ? "page" : null)">Reports</a>
+            </nav>
+        </div>
+    </header>
+    <main class="shell" id="main" tabindex="-1">
+        @RenderBody()
+    </main>
+</body>
+</html>

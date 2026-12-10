@@ -1,0 +1,99 @@
+@page "{id:long}"
+@model ReviewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Invoice.Reference;
+    var usd = CultureInfo.GetCultureInfo("en-US");
+    var decisionInvalid = ViewData.ModelState["Input.Decision"]?.Errors.Count > 0;
+    var noteInvalid = ViewData.ModelState["Input.Note"]?.Errors.Count > 0;
+}
+<a class="back" asp-page="/Index">Back to invoice exceptions</a>
+<h1>@Model.Invoice.Reference</h1>
+<p>@Model.Invoice.Supplier</p>
+
+@if (Model.Message is { } message)
+{
+    <p class="notice" role="status" tabindex="-1" data-focus>@message</p>
+}
+
+<dl class="metrics panel">
+    <div><dt>Status</dt><dd>@Model.Invoice.Status</dd></div>
+    <div><dt>Invoice total</dt><dd>@Model.Invoice.InvoiceAmount.ToString("C", usd)</dd></div>
+    <div><dt>Order total</dt><dd>@Model.Invoice.OrderAmount.ToString("C", usd)</dd></div>
+    <div><dt>Variance</dt><dd>@Model.Invoice.Variance.ToString("C", usd)</dd></div>
+</dl>
+
+<section class="panel review" aria-labelledby="review-heading">
+    <h2 id="review-heading">Review decision</h2>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="errors" role="group" aria-labelledby="error-heading" aria-describedby="error-summary" tabindex="-1" data-focus>
+            <h3 id="error-heading">Review could not be saved</h3>
+            <div id="error-summary" asp-validation-summary="All"></div>
+        </div>
+    }
+
+    @if (Model.ReloadRequired)
+    {
+        <p><a asp-page="/Review" asp-route-id="@Model.Invoice.Id">Reload invoice</a></p>
+        @if (!string.IsNullOrEmpty(Model.Input.Note))
+        {
+            <label for="pending-note">Your unsaved review note</label>
+            <textarea id="pending-note" rows="4" readonly>@Model.Input.Note</textarea>
+        }
+    }
+    else if (Model.Invoice.Status == ReviewStatus.Cleared)
+    {
+        <p>This invoice has been cleared.</p>
+    }
+    else
+    {
+        <p>Place the invoice on hold for investigation, or clear it after reconciling the variance.</p>
+        <form method="post" asp-page="/Review" asp-route-id="@Model.Invoice.Id" novalidate>
+            <input asp-for="Input.Version" type="hidden">
+            <div class="field">
+                <label asp-for="Input.Decision">Decision (required)</label>
+                <select asp-for="Input.Decision" required aria-invalid="@(decisionInvalid ? "true" : null)"
+                        aria-describedby="@(decisionInvalid ? "decision-error" : null)">
+                    <option value="">Choose a decision</option>
+                    @if (Model.Invoice.Status == ReviewStatus.Open)
+                    {
+                        <option value="Held">Place on hold</option>
+                    }
+                    <option value="Cleared">Clear exception</option>
+                </select>
+                <span class="field-error" id="decision-error" asp-validation-for="Input.Decision"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Note">Review note (required)</label>
+                <p class="hint" id="note-help">Use up to 400 characters. Include the reason for your decision.</p>
+                <textarea asp-for="Input.Note" rows="4" maxlength="400" required
+                          aria-invalid="@(noteInvalid ? "true" : null)"
+                          aria-describedby="@(noteInvalid ? "note-help note-error" : "note-help")"></textarea>
+                <span class="field-error" id="note-error" asp-validation-for="Input.Note"></span>
+            </div>
+            <button type="submit">Save review</button>
+        </form>
+    }
+</section>
+
+<section class="panel history" aria-labelledby="history-heading">
+    <h2 id="history-heading">Review history</h2>
+    @if (Model.Detail.History.Count == 0)
+    {
+        <p>No review decisions recorded.</p>
+    }
+    else
+    {
+        <ol>
+            @foreach (var entry in Model.Detail.History)
+            {
+                <li>
+                    <strong>@entry.PreviousStatus to @entry.NewStatus</strong>
+                    <time datetime="@entry.ReviewedAtUtc.ToString("O")">@entry.ReviewedAtUtc.ToString("MMM d, yyyy · HH:mm 'UTC'", usd)</time>
+                    <p>@entry.Note</p>
+                </li>
+            }
+        </ol>
+    }
+</section>

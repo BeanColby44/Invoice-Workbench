@@ -1,0 +1,128 @@
+@page
+@model IntakeModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Invoice intake";
+    var usd = CultureInfo.GetCultureInfo("en-US");
+    var selected = Model.SelectedBatch;
+}
+<h1>Invoice intake</h1>
+<p>Import invoices against purchase orders. Amount differences go to the exception queue.</p>
+
+@if (Model.IsNewBatch && selected is not null)
+{
+    <p class="notice" role="status" tabindex="-1" data-focus>Batch @selected.Batch.Id imported. @selected.Batch.MatchedCount matched, @selected.Batch.ExceptionCount exceptions created.</p>
+}
+
+<section class="panel review" aria-labelledby="upload-heading">
+    <h2 id="upload-heading">Upload invoices</h2>
+    <p><a href="~/samples/invoice-upload.csv" download>Download invoice CSV template</a></p>
+    @if (Model.Issues.Count > 0)
+    {
+        <div id="csv-errors" class="errors" role="alert" tabindex="-1" data-focus>
+            <h3>Import could not be completed</h3>
+            <p>No invoices from this file were imported.</p>
+            <ul>
+                @foreach (var issue in Model.Issues)
+                {
+                    <li>@if (issue.Row is int row) { <strong>Row @row:</strong> } @issue.Message</li>
+                }
+            </ul>
+        </div>
+    }
+    <form method="post" asp-page="/Intake" enctype="multipart/form-data" novalidate>
+        <div class="field">
+            <label asp-for="Input.File">Invoice CSV</label>
+            <p class="hint" id="csv-help">Use a UTF-8 CSV file with up to 200 invoices and a size of 128 KB or less.</p>
+            <input asp-for="Input.File" type="file" accept=".csv,text/csv" required
+                   aria-invalid="@(Model.Issues.Count > 0 ? "true" : null)"
+                   aria-describedby="@(Model.Issues.Count > 0 ? "csv-help csv-errors" : "csv-help")">
+        </div>
+        <button type="submit">Import invoices</button>
+    </form>
+</section>
+
+@if (selected is not null)
+{
+    <section class="history" aria-labelledby="batch-heading">
+        <h2 id="batch-heading">Batch @selected.Batch.Id</h2>
+        <p>@selected.Batch.MatchedCount matched · @selected.Batch.ExceptionCount exceptions</p>
+        @if (selected.Batch.ExceptionCount > 0)
+        {
+            <p><a asp-page="/Index" asp-route-status="Open">View open exceptions</a></p>
+        }
+        <div class="table-frame" role="region" tabindex="0" aria-labelledby="batch-caption">
+            <table>
+                <caption id="batch-caption">Imported invoice results</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Invoice</th><th scope="col">Purchase order</th><th scope="col">Supplier</th>
+                        <th scope="col" class="amount">Invoice total</th><th scope="col" class="amount">Order total</th><th scope="col">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in selected.Lines)
+                    {
+                        <tr>
+                            <th scope="row">
+                                @if (line.ExceptionId is long exceptionId)
+                                {
+                                    <a asp-page="/Review" asp-route-id="@exceptionId">@line.InvoiceReference</a>
+                                }
+                                else
+                                {
+                                    @line.InvoiceReference
+                                }
+                            </th>
+                            <td>@line.PurchaseOrderReference</td><td>@line.Supplier</td>
+                            <td class="amount">@line.InvoiceAmount.ToString("C", usd)</td><td class="amount">@line.OrderAmount.ToString("C", usd)</td>
+                            <td>@(line.ExceptionId.HasValue ? "Exception" : "Matched")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+<section class="history" aria-labelledby="batches-heading">
+    <h2 id="batches-heading">Batch history</h2>
+    @if (Model.Batches.Count == 0)
+    {
+        <p class="panel">No import batches on this page.</p>
+    }
+    else
+    {
+        <div class="table-frame" role="region" tabindex="0" aria-labelledby="history-caption">
+            <table>
+                <caption id="history-caption">Recent import batches</caption>
+                <thead>
+                    <tr><th scope="col">Batch</th><th scope="col">Imported at</th><th scope="col">Matched</th><th scope="col">Exceptions</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var batch in Model.Batches)
+                    {
+                        <tr>
+                            <th scope="row"><a asp-page="/Intake" asp-route-batchId="@batch.Id">Batch @batch.Id</a></th>
+                            <td><time datetime="@batch.ImportedAtUtc.ToString("O")">@batch.ImportedAtUtc.ToString("MMM d, yyyy · HH:mm 'UTC'", usd)</time></td>
+                            <td>@batch.MatchedCount</td><td>@batch.ExceptionCount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (Model.NextCursor.HasValue || Model.HasCursor)
+    {
+        <nav class="pagination" aria-label="Import batch pages">
+            @if (Model.HasCursor)
+            {
+                <a asp-page="/Intake">Newest batches</a>
+            }
+            @if (Model.NextCursor is long cursor)
+            {
+                <a asp-page="/Intake" asp-route-before="@cursor">Older batches</a>
+            }
+        </nav>
+    }
+</section>

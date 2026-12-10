@@ -1,0 +1,73 @@
+@page
+@model IndexModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Invoice exceptions";
+    var usd = CultureInfo.GetCultureInfo("en-US");
+}
+<h1>Invoice exceptions</h1>
+<p>Review invoices with amounts that differ from their purchase orders.</p>
+
+<form class="filters" method="get" asp-page="/Index">
+    <div>
+        <label for="status">Review status</label>
+        <select id="status" name="status">
+            <option value="">All statuses</option>
+            @foreach (var status in Enum.GetValues<ReviewStatus>())
+            {
+                <option value="@status" selected="@(Model.Status == status ? "selected" : null)">@status</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="reference">Invoice reference starts with</label>
+        <input type="search" id="reference" name="reference" value="@Model.ReferencePrefix" maxlength="30">
+    </div>
+    <button type="submit">Apply filter</button>
+    @if (Model.Status.HasValue || Model.ReferencePrefix is not null)
+    {
+        <a asp-page="/Index">Clear filter</a>
+    }
+</form>
+
+@if (Model.Invoices.Count == 0)
+{
+    <p class="panel">No invoices match this view. <a asp-page="/Index">Return to the full queue</a>.</p>
+}
+else
+{
+    <div class="table-frame" role="region" tabindex="0" aria-labelledby="invoice-caption">
+        <table>
+            <caption id="invoice-caption">Exception results <span>· @Model.Invoices.Count on this page · USD</span></caption>
+            <thead>
+                <tr><th scope="col">Invoice</th><th scope="col">Supplier</th><th scope="col" class="amount">Invoice total</th>
+                <th scope="col" class="amount">Order total</th><th scope="col" class="amount">Variance</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var invoice in Model.Invoices)
+                {
+                    <tr>
+                        <th scope="row"><a asp-page="/Review" asp-route-id="@invoice.Id">@invoice.Reference</a></th>
+                        <td>@invoice.Supplier</td><td class="amount">@invoice.InvoiceAmount.ToString("C", usd)</td>
+                        <td class="amount">@invoice.OrderAmount.ToString("C", usd)</td><td class="amount">@invoice.Variance.ToString("C", usd)</td>
+                        <td><span class="status @invoice.Status.ToString().ToLowerInvariant()">@invoice.Status</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.NextCursor.HasValue || Model.HasCursor)
+    {
+        <nav class="pagination" aria-label="Exception results pages">
+            @if (Model.HasCursor)
+            {
+                <a asp-page="/Index" asp-route-status="@Model.Status" asp-route-reference="@Model.ReferencePrefix">First page</a>
+            }
+            @if (Model.NextCursor.HasValue)
+            {
+                <a asp-page="/Index" asp-route-status="@Model.Status" asp-route-reference="@Model.ReferencePrefix"
+                   asp-route-before="@Model.NextCursor">Next page</a>
+            }
+        </nav>
+    }
+}

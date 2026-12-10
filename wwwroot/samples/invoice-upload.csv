@@ -1,0 +1,3 @@
+InvoiceReference,PurchaseOrderReference,InvoiceAmount
+INV-UPLOAD-001,PO-1001,125.00
+INV-UPLOAD-002,PO-1002,185.00

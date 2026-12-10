@@ -1,0 +1,24 @@
+@page
+@model OrdersModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Purchase orders";
+    var usd = CultureInfo.GetCultureInfo("en-US");
+}
+<h1>Purchase orders</h1>
+<p>These orders supply the expected totals used during <a asp-page="/Intake">invoice import</a>.</p>
+
+<div class="table-frame order-table" role="region" tabindex="0" aria-labelledby="order-caption">
+    <table>
+        <caption id="order-caption">Purchase order register</caption>
+        <thead>
+            <tr><th scope="col">Order reference</th><th scope="col">Supplier</th><th scope="col" class="amount">Expected total</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var order in Model.Orders)
+            {
+                <tr><th scope="row">@order.Reference</th><td>@order.Supplier</td><td class="amount">@order.Amount.ToString("C", usd)</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

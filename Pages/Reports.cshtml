@@ -1,0 +1,97 @@
+@page
+@model ReportsModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Operational reports";
+    var usd = CultureInfo.GetCultureInfo("en-US");
+    var report = Model.Report;
+}
+<h1>Operational reports</h1>
+<p>Track exception counts and amounts against purchase orders.</p>
+
+<form class="filters" method="get" asp-page="/Reports">
+    <div>
+        <label for="status">Review status</label>
+        <select id="status" name="status">
+            <option value="">All statuses</option>
+            @foreach (var status in Enum.GetValues<ReviewStatus>())
+            {
+                <option value="@status" selected="@(Model.Status == status ? "selected" : null)">@status</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label for="supplier">Supplier</label>
+        <input type="search" id="supplier" name="supplier" value="@Model.Supplier"
+               maxlength="@InvoiceReportFilter.SupplierNameLimit">
+    </div>
+    <button type="submit">Apply filters</button>
+    @if (Model.Status.HasValue || Model.Supplier is not null)
+    {
+        <a asp-page="/Reports">Clear filters</a>
+    }
+</form>
+
+<section aria-labelledby="report-summary">
+    <h2 id="report-summary">Exceptions by status</h2>
+    <dl class="metrics panel">
+        <div>
+            <dt>All matching exceptions</dt>
+            <dd>@report.TotalCount.ToString("N0", usd)</dd>
+            <dd class="hint">Net variance @report.NetVariance.ToString("C", usd)</dd>
+        </div>
+        @foreach (var status in Enum.GetValues<ReviewStatus>())
+        {
+            var total = report.Statuses.FirstOrDefault(item => item.Status == status);
+            <div>
+                <dt><span class="status @status.ToString().ToLowerInvariant()">@status</span></dt>
+                <dd>@(total?.Count.ToString("N0", usd) ?? "0")</dd>
+                <dd class="hint">Net variance @((total?.NetVariance ?? 0m).ToString("C", usd))</dd>
+            </div>
+        }
+    </dl>
+</section>
+
+@if (report.TotalCount == 0)
+{
+    <p class="panel">No invoice exceptions match these filters.</p>
+}
+else
+{
+    if (report.TotalCount <= InvoiceReport.ExportLimit)
+    {
+        <p><a asp-page="/Reports" asp-page-handler="Export" asp-route-status="@Model.Status" asp-route-supplier="@Model.Supplier">Download CSV</a></p>
+    }
+    else
+    {
+        <p>Filter to @InvoiceReport.ExportLimit.ToString("N0", usd) exceptions or fewer to download a CSV.</p>
+    }
+
+    <div class="table-frame" role="region" tabindex="0" aria-labelledby="supplier-report-caption">
+        <table>
+            <caption id="supplier-report-caption">Variance by supplier</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Supplier</th><th scope="col" class="amount">Exceptions</th>
+                    <th scope="col" class="amount">Invoice total</th><th scope="col" class="amount">Order total</th>
+                    <th scope="col" class="amount">Net variance</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var total in report.Suppliers.Take(InvoiceReport.SupplierLimit))
+                {
+                    <tr>
+                        <th scope="row">@total.Supplier</th><td class="amount">@total.Count.ToString("N0", usd)</td>
+                        <td class="amount">@total.InvoiceTotal.ToString("C", usd)</td>
+                        <td class="amount">@total.OrderTotal.ToString("C", usd)</td>
+                        <td class="amount">@total.NetVariance.ToString("C", usd)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (report.Suppliers.Count > InvoiceReport.SupplierLimit)
+    {
+        <p>Showing the @InvoiceReport.SupplierLimit suppliers with the largest net variance by magnitude.</p>
+    }
+}
